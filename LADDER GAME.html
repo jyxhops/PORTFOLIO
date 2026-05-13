@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ladder Game</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            color: white;
+        }
+        .game-container {
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 20px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        .start-end {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+        .word-input {
+            text-align: center;
+            margin: 20px 0;
+        }
+        input {
+            padding: 12px 20px;
+            font-size: 1.2em;
+            border: none;
+            border-radius: 10px;
+            width: 200px;
+            margin: 0 10px;
+            text-transform: uppercase;
+        }
+        button {
+            padding: 12px 24px;
+            font-size: 1.1em;
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin: 0 5px;
+        }
+        button:hover {
+            background: #ff5252;
+            transform: translateY(-2px);
+        }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .ladder {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .step {
+            background: rgba(255,255,255,0.2);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.3em;
+            font-weight: bold;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        .step.current {
+            background: #4ecdc4;
+            transform: scale(1.05);
+        }
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            font-size: 1.1em;
+        }
+        .message {
+            text-align: center;
+            font-size: 1.3em;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        .success { background: #4ecdc4; }
+        .error { background: #ff6b6b; }
+        .hint { background: #ffd93d; color: #333; }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🪜 Ladder Game</h1>
+        <div class="start-end">
+            <div>Start: <span id="startWord"></span></div>
+            <div>Goal: <span id="endWord"></span></div>
+        </div>
+        
+        <div class="word-input">
+            <input type="text" id="wordInput" maxlength="4" placeholder="Next word">
+            <button onclick="submitWord()">Submit</button>
+            <button onclick="showHint()">Hint</button>
+            <button onclick="newGame()">New Game</button>
+        </div>
+        
+        <div class="stats">
+            <div>Steps: <span id="stepCount">0</span></div>
+            <div>Best: <span id="bestScore">?</span></div>
+        </div>
+        
+        <div id="message"></div>
+        <div id="ladder" class="ladder"></div>
+    </div>
+
+    <script>
+        // Simple 4-letter word dictionary
+        const wordList = [
+            'acid','aged','also','area','army','away','baby','back','ball','band',
+            'bank','base','bath','bear','beat','been','beer','bell','belt','best',
+            'bill','bird','blow','blue','boat','body','bomb','bond','bone','book',
+            'boom','born','boss','both','bowl','bulk','burn','bush','busy','call',
+            'calm','came','camp','card','care','case','cash','cast','cell','chat',
+            'chip','city','club','coal','coat','code','cold','come','cook','cool',
+            'cope','copy','core','cost','crew','crop','dark','data','date','dawn',
+            'days','dead','deal','dean','dear','debt','deep','deny','desk','dial',
+            'dick','diet','disc','disk','does','done','door','dose','down','draw',
+            'drew','drop','drug','dual','duke','dust','duty','each','earn','ears',
+            'ease','east','easy','edge','else','even','ever','evil','exit','face',
+            'fact','fail','fair','fall','farm','fast','fate','fear','feed','feel',
+            'feet','fell','felt','fence','fier','file','fill','film','find','fine',
+            'fire','firm','fish','five','flat','flow','food','foot','ford','form',
+            'fort','four','free','from','fuel','full','fund','gain','game','gang',
+            'gate','gave','gear','gene','gift','girl','give','glad','glass','goat',
+            'goes','gold','golf','gone','good','gray','grew','grey','grow','gulf',
+            'hair','half','hall','hand','hang','hard','harm','hate','have','head',
+            'hear','heat','held','hell','help','here','hero','hers','high','hill',
+            'hire','hold','hole','holy','home','hope','host','hour','huge','hung',
+            'hunt','hurt','idea','inch','into','iron','item','jack','jane','jean',
+            'john','join','joint','joke','jones','jump','jury','just','keen','keep',
+            'kent','kept','kick','kids','kill','kind','king','knee','knew','know',
+            'lack','lady','laid','lake','land','lane','last','late','lead','leaf',
+            'left','leg','lend','lens','lent','less','lest','life','lift','like',
+            'line','link','lion','lips','list','live','load','loan','lock','logo',
+            'long','look','loop','lord','lose','loss','lost','love','luck','lung',
+            'made','mail','main','make','male','many','mark','mass','matt','may',
+            'meal','mean','meat','meet','menu','mere','mike','mile','milk','mill',
+            'mind','mine','miss','mode','moon','more','most','move','much','must',
+            'name','navy','near','neck','need','nest','news','next','nice','nick',
+            'nine','none','nose','note','okay','once','one','only','onto','open',
+            'oral','over','pace','pack','page','paid','pain','pair','palm','park',
+            'part','pass','past','path','paul','peak','peer','pete','phil','pick',
+            'pink','pipe','plan','play','plot','plug','plus','poll','pool','poor',
+            'port','post','pull','pure','push','race','rail','rain','rank','rare',
+            'rate','read','real','rear','rely','rent','rest','rice','rich','ride',
+            'rifle','ring','rise','risk','road','rock','role','roll','roof','room',
+            'root','rose','rule','rush','russ','safe','said','sake','sale','salt',
+            'same','sand','save','seat','seed','seek','seem','seen','self','sell',
+            'send','sent','sept','ship','shop','shot','show','shut','sick','side',
+            'sign','silk','sing','site','size','skin','slip','slow','snow','soft',
+            'soil','sold','sole','some','song','soon','sort','soul','span','spin',
+            'spot','star','stay','stem','step','stop','such','suit','sure','take',
+            'tale','talk','tall','tank','tape','task','team','tech','tell','tend',
+            'tent','term','test','text','than','that','the','them','then','they',
+            'thin','this','thus','till','time','tiny','told','toll','tone','tony',
+            'took','tool','tour','town','trap','tray','tree','trip','true','tube',
+            'tune','turn','twin','type','unit','upon','urge','used','user','vary',
+            'vast','very','vice','view','vote','wage','wait','wake','walk','wall',
+            'want','ward','warm','warn','wash','wave','ways','weak','wear','week',
+            'well','went','were','west','what','when','whom','wide','wife','wild',
+            'will','wind','wine','wing','wire','wise','wish','with','wolf','wood',
+            'wool','word','wore','work','yard','yeah','year','your','zero','zone'
+        ];
+
+        let currentLadder = [];
+        let startWord = '';
+        let endWord = '';
+        let bestScore = Infinity;
+
+        function initGame() {
+            // Pick random 4-letter words
+            const shuffled = [...wordList].sort(() => 0.5 - Math.random());
+            startWord = shuffled[0];
+            endWord = shuffled[1];
+            
+            document.getElementById('startWord').textContent = startWord;
+            document.getElementById('endWord').textContent = endWord;
+            document.getElementById('bestScore').textContent = bestScore === Infinity ? '?' : bestScore;
+            
+            currentLadder = [startWord];
+            updateLadder();
+            clearMessage();
+            document.getElementById('wordInput').value = '';
+            document.getElementById('wordInput').focus();
+        }
+
+        function submitWord() {
+            const input = document.getElementById('wordInput').value.toLowerCase().trim();
+            const messageEl = document.getElementById('message');
+            
+            if (!input || input.length !== 4) {
+                showMessage('Please enter a 4-letter word!', 'error');
+                return;
+            }
+            
+            if (!wordList.includes(input)) {
+                showMessage('Not a valid word! Try again.', 'error');
+                return;
+            }
+            
+            if (diffCount(currentLadder[currentLadder.length - 1], input) !== 1) {
+                showMessage('Must change exactly ONE letter!', 'error');
+                return;
+            }
+            
+            if (currentLadder.includes(input)) {
+                showMessage('Already used that word!', 'error');
+                return;
+            }
+            
+            currentLadder.push(input);
+            updateLadder();
+            
+            if (input === endWord) {
+                winGame();
+                return;
+            }
+            
+            document.getElementById('wordInput').value = '';
+            showMessage(`Good! ${currentLadder.length - 1} steps. Keep going!`);
+        }
+
+        function diffCount(word1, word2) {
+            let diff = 0;
+            for (let i = 0; i < 4; i++) {
+                if (word1[i] !== word2[i]) diff++;
+            }
+            return diff;
+        }
+
+        function updateLadder() {
+            const ladderEl = document.getElementById('ladder');
+            const stepCountEl = document.getElementById('stepCount');
+            
+            ladderEl.innerHTML = '';
+            currentLadder.forEach((word, index) => {
+                const stepEl = document.createElement('div');
+                stepEl.className = 'step';
+                if (index === currentLadder.length - 1) {
+                    stepEl.classList.add('current');
+                }
+                stepEl.textContent = word.toUpperCase();
+                ladderEl.appendChild(stepEl);
+            });
+            
+            stepCountEl.textContent = currentLadder.length - 1;
+        }
+
+        function winGame() {
+            const steps = currentLadder.length - 1;
+            if (steps < bestScore) {
+                bestScore = steps;
+                document.getElementById('bestScore').textContent = bestScore;
+            }
+            
+            showMessage(`🎉 CONGRATULATIONS! Solved in ${steps} steps!`, 'success');
+            document.querySelector('button').disabled = true;
+        }
+
+        function showHint() {
+            const lastWord = currentLadder[currentLadder.length - 1];
+            const hints = wordList.filter(word => 
+                word !== lastWord && 
+                !currentLadder.includes(word) && 
+                diffCount(lastWord, word) === 1
+            ).slice(0, 3);
+            
+            if (hints.length > 0) {
+                const hint = hints[Math.floor(Math.random() * hints.length)];
+                showMessage(`Hint: Try "${hint.toUpperCase()}"`, 'hint');
+            } else {
+                showMessage('No hints available!', 'error');
+            }
+        }
+
+        function newGame() {
+            initGame();
+            document.querySelectorAll('button').forEach(btn => btn.disabled = false);
+        }
+
+        function showMessage(text, type = '') {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = text;
+            messageEl.className = `message ${type}`;
+        }
+
+        function clearMessage() {
+            document.getElementById('message').textContent = '';
+            document.getElementById('message').className = 'message';
+        }
+
+        // Enter key support
+        document.getElementById('wordInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                submitWord();
+            }
+        });
+
+        // Initialize game
+        initGame();
+    </script>
+</body>
+</html>
